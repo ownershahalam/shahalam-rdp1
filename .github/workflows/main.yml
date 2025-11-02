@@ -1,0 +1,45 @@
+name: USA-RDP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 3600
+
+    steps:
+      - name: Enable RDP
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+
+      - name: Create RDP User
+        run: |
+          $Password = "Sh@hAlam#2024A"
+          $SecurePass = ConvertTo-SecureString $Password -AsPlainText -Force
+          New-LocalUser "ShahAlam" -Password $SecurePass -FullName "RDP User" -Description "For RDP Access"
+          Add-LocalGroupMember -Group "Administrators" -Member "ShahAlam"
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member "ShahAlam"
+          Write-Host "✅ Username: ShahAlam"
+          Write-Host "✅ Password: Sh@hAlam#2024A"
+
+      - name: Install Tailscale
+        run: |
+          Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi -OutFile "$env:TEMP\tailscale.msi"
+          Start-Process msiexec.exe -ArgumentList "/i $env:TEMP\tailscale.msi /quiet /norestart" -Wait
+
+      - name: Connect Tailscale
+        run: |
+          & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=ShahAlam-USA-RDP
+          & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
+
+      - name: Keep session alive
+        run: |
+          Write-Host "✅ RDP is ready!"
+          Write-Host "Use your Tailscale IP to connect on port 3389"
+          Write-Host "Username: ShahAlam"
+          Write-Host "Password: Sh@hAlam#2024A"
+          while ($true) {
+            Start-Sleep -Seconds 300
+          }
